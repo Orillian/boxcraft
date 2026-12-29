@@ -151,7 +151,13 @@ if ($env:BOXCRAFT_NO_VIRTIO_WIN -ne '1') {
     }
     for ($Try = 1; -not (Test-Path $Iso) -and $Try -le 3; $Try++) {
       Remove-Item -Force -ErrorAction SilentlyContinue "$Iso.part"
-      Invoke-WebRequest -Uri $PinUrl -OutFile "$Iso.part"
+      # Use the same client as packaging/virtio-win/extract.sh. Invoke-WebRequest has
+      # received a small web page instead of the disc on both Windows runners.
+      curl.exe --disable --fail --location --proto '=https' --silent --show-error --output "$Iso.part" $PinUrl
+      if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Download $Try of $PinName failed with curl exit code $LASTEXITCODE"
+        continue
+      }
       $Got = Get-Item "$Iso.part"
       $GotSha = (Get-FileHash -Algorithm SHA256 $Got).Hash.ToLowerInvariant()
       if ($GotSha -eq $PinSha256) { Move-Item "$Iso.part" $Iso }
